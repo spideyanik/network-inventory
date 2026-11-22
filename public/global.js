@@ -1,4 +1,9 @@
-const state = { token: localStorage.getItem("netscope-workspace-token"), data: null, query: "", timer: null };
+const fragmentToken = new URLSearchParams(location.hash.slice(1)).get("workspace");
+if (fragmentToken) {
+  localStorage.setItem("netscope-workspace-token", fragmentToken);
+  history.replaceState(null, "", location.pathname);
+}
+const state = { token: fragmentToken || localStorage.getItem("netscope-workspace-token"), data: null, query: "", timer: null };
 const $ = (selector) => document.querySelector(selector);
 const elements = {
   welcome: $("#welcomeView"), workspace: $("#workspaceView"), create: $("#createWorkspace"), forget: $("#forgetWorkspace"),
@@ -91,6 +96,7 @@ function renderEvents(data) {
 function render(data) {
   state.data = data; const services = data.devices.reduce((sum, device) => sum + (device.services || []).length, 0); const active = data.tasks.some((task) => ["pending", "running"].includes(task.status));
   elements.agentCount.textContent = data.agents.length; elements.deviceCount.textContent = data.devices.length; elements.serviceCount.textContent = services; elements.statusCount.textContent = active ? "Scanning" : "Idle";
+  if (data.pairCode) setPairCode(data.pairCode);
   elements.pairPanel.classList.toggle("compact", data.agents.length > 0); elements.refreshTime.textContent = `Updated ${new Date().toLocaleTimeString()}`;
   renderAgents(data); renderDevices(data); renderEvents(data);
 }
