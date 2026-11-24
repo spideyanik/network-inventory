@@ -3,7 +3,7 @@ if (fragmentToken) {
   localStorage.setItem("netscope-workspace-token", fragmentToken);
   history.replaceState(null, "", location.pathname);
 }
-const state = { token: fragmentToken || localStorage.getItem("netscope-workspace-token"), data: null, query: "", timer: null };
+const state = { token: fragmentToken || localStorage.getItem("netscope-workspace-token"), data: null, query: "", timer: null, lastFocused: null };
 document.documentElement.dataset.globalTheme = localStorage.getItem("netscope-global-theme") || "light";
 const $ = (selector) => document.querySelector(selector);
 const elements = {
@@ -71,8 +71,10 @@ function renderAgents(data) {
   elements.agentList.replaceChildren(...data.agents.map((agent) => {
     const card = document.createElement("article"); card.className = "agent-card";
     const top = document.createElement("div");
-    const title = document.createElement("div"); title.append(text("strong", "", agent.name), text("small", "", `Last seen ${agent.lastSeen ? new Date(agent.lastSeen).toLocaleString() : "never"}`));
-    top.append(title, text("span", "online-pill", "Connected")); card.append(top);
+    const lastSeen = agent.lastSeen ? new Date(agent.lastSeen) : null;
+    const connected = lastSeen && Date.now() - lastSeen.getTime() < 30_000;
+    const title = document.createElement("div"); title.append(text("strong", "", agent.name), text("small", "", `Last seen ${lastSeen ? lastSeen.toLocaleString() : "never"}`));
+    top.append(title, text("span", `online-pill${connected ? "" : " offline"}`, connected ? "Connected" : "Offline")); card.append(top);
     const networks = document.createElement("div"); networks.className = "network-list";
     if (!agent.networks.length) networks.append(text("p", "empty-inline", "Waiting for private network report..."));
     agent.networks.forEach((network) => {
@@ -86,6 +88,7 @@ function renderAgents(data) {
 }
 
 function openDeviceProfile(device, agentName) {
+  state.lastFocused = document.activeElement;
   const services = device.services || [];
   const names = services.map((service) => service.name.toLowerCase());
   const roles = [];
@@ -106,12 +109,15 @@ function openDeviceProfile(device, agentName) {
   elements.drawerBackdrop.hidden = false;
   elements.drawer.classList.add("open");
   elements.drawer.setAttribute("aria-hidden", "false");
+  elements.drawerClose.focus();
 }
 
 function closeDeviceProfile() {
+  if (!elements.drawer.classList.contains("open")) return;
   elements.drawer.classList.remove("open");
   elements.drawer.setAttribute("aria-hidden", "true");
   elements.drawerBackdrop.hidden = true;
+  state.lastFocused?.focus();
 }
 
 async function startScan(agentId, network, button) {
@@ -125,12 +131,16 @@ function renderDevices(data) {
   const devices = data.devices.filter((device) => [device.name, device.ip, device.mac, device.vendor, ...(device.services || []).map((service) => `${service.name} ${service.port}`)].filter(Boolean).join(" ").toLowerCase().includes(query));
   elements.deviceRows.replaceChildren(...devices.map((device) => {
     const row = document.createElement("tr"); row.className = "global-device-row"; row.tabIndex = 0;
-    const identity = document.createElement("td"); identity.append(text("strong", "device-name", device.name || "Unknown device"), text("small", "", device.vendor || "Unknown vendor"));
+    const identity = document.createElement("td"); identity.dataset.label = "Device"; identity.append(text("strong", "device-name", device.name || "Unknown device"), text("small", "", device.vendor || "Unknown vendor"));
     const services = (device.services || []).map((service) => `${service.name}:${service.port}`).join(", ") || "None found";
     const agentName = agents[device.agentId] || "Unknown";
-    row.append(identity, text("td", "", agentName), text("td", "", device.typeLabel || "Unknown"), text("td", "mono", device.ip), text("td", "mono", device.mac || "Not available"), text("td", "service-copy", services));
+    const cells = [
+      ["Agent", "", agentName], ["Type", "", device.typeLabel || "Unknown"], ["IP address", "mono", device.ip],
+      ["MAC address", "mono", device.mac || "Not available"], ["Services", "service-copy", services],
+    ].map(([label, className, value]) => { const cell = text("td", className, value); cell.dataset.label = label; return cell; });
+    row.append(identity, ...cells);
     row.addEventListener("click", () => openDeviceProfile(device, agentName));
-    row.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") openDeviceProfile(device, agentName); });
+    row.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openDeviceProfile(device, agentName); } });
     return row;
   }));
   elements.deviceEmpty.hidden = devices.length > 0;
@@ -172,7 +182,15 @@ elements.themeToggle.addEventListener("click", () => {
 });
 elements.drawerClose.addEventListener("click", closeDeviceProfile);
 elements.drawerBackdrop.addEventListener("click", closeDeviceProfile);
-document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeDeviceProfile(); });
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeDeviceProfile();
+  if (event.key === "Tab" && elements.drawer.classList.contains("open")) {
+    const focusable = [...elements.drawer.querySelectorAll('button, [href], input, select, [tabindex]:not([tabindex="-1"])')];
+    const first = focusable[0]; const last = focusable.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  }
+});
 window.addEventListener("popstate", () => openWorkspaceView(location.pathname.slice(1), false));
 
 if (state.token) {

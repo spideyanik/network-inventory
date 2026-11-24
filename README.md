@@ -8,6 +8,10 @@ open services and available product or version details.
 The assessment planner builds an authorized, device-specific checklist for IT,
 network, and IoT assets. Plans can be exported as JSON for evidence tracking.
 
+The inventory interface adapts to desktop, tablet, and phone widths. It includes
+device and service filters, sortable columns, copyable network addresses, and
+CSV or JSON export of the currently filtered inventory.
+
 ## Run
 
 ```bash
