@@ -14,6 +14,15 @@ const state = {
 
 const elements = {
   networkSelect: document.querySelector("#networkSelect"),
+  scanDepth: document.querySelector("#scanDepth"),
+  addDeviceButton: document.querySelector("#addDeviceButton"),
+  addDeviceDialog: document.querySelector("#addDeviceDialog"),
+  addDeviceForm: document.querySelector("#addDeviceForm"),
+  manualIp: document.querySelector("#manualIp"),
+  manualName: document.querySelector("#manualName"),
+  manualMac: document.querySelector("#manualMac"),
+  manualType: document.querySelector("#manualType"),
+  manualCancel: document.querySelector("#manualCancel"),
   scanButton: document.querySelector("#scanButton"),
   scanButtonText: document.querySelector("#scanButtonText"),
   liveToggle: document.querySelector("#liveToggle"),
@@ -120,6 +129,23 @@ function openDrawer(device) {
     fact.append(text("span", "", label), text("strong", label.includes("address") ? "mono" : "", value));
     elements.drawerFacts.append(fact);
   });
+  if (device.manual) {
+    const removeRow = document.createElement("div");
+    const removeButton = text("button", "export-button", "Remove manual device");
+    removeButton.type = "button";
+    removeButton.addEventListener("click", async () => {
+      try {
+        await request(`/api/devices/${encodeURIComponent(device.id)}`, { method: "DELETE" });
+        closeDrawer();
+        showToast(`${device.name} removed from the inventory.`);
+        await refreshStatus();
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    });
+    removeRow.append(removeButton);
+    elements.drawerFacts.append(removeRow);
+  }
   const services = device.services || [];
   const serviceNames = services.map((service) => service.name.toLowerCase());
   const roles = [];
@@ -213,7 +239,7 @@ function createDeviceRow(device) {
   identity.append(text("span", `device-avatar${device.group === "IoT" ? " iot" : ""}`, deviceGlyph(device.type)));
   const identityCopy = document.createElement("div");
   identityCopy.append(text("span", "device-name", device.name));
-  identityCopy.append(text("span", "device-meta", device.hostname ? "Resolved hostname" : "Generated identity"));
+  identityCopy.append(text("span", "device-meta", device.manual ? "Added manually" : (device.hostname ? "Resolved hostname" : "Generated identity")));
   identity.append(identityCopy);
   identityCell.append(identity);
   const groupCell = document.createElement("td");
@@ -228,7 +254,7 @@ function createDeviceRow(device) {
   servicesCell.append(serviceButton);
   const statusCell = document.createElement("td");
   statusCell.dataset.label = "Status";
-  statusCell.append(text("span", "online", device.latencyMs === null ? "Online" : `Online / ${device.latencyMs} ms`));
+  statusCell.append(text("span", "online", device.manual ? "Manual entry" : (device.latencyMs === null ? "Online" : `Online / ${device.latencyMs} ms`)));
   row.append(
     identityCell,
     groupCell,
@@ -368,6 +394,8 @@ async function refreshStatus() {
     state.devices = data.devices || [];
     syncTypeFilter();
     setScanning(data.scanning, data.phase);
+    const live = data.live || { enabled: false };
+    elements.liveToggle.checked = Boolean(live.enabled);
     elements.lastScan.textContent = formatDate(data.lastScanAt);
     if (data.error) {
       elements.statusPulse.className = "pulse error";
@@ -375,19 +403,18 @@ async function refreshStatus() {
       elements.statusDetail.textContent = data.error;
     } else if (!data.scanning && data.lastScanAt) {
       elements.statusPulse.className = "pulse complete";
-      elements.statusTitle.textContent = "Inventory current";
-      elements.statusDetail.textContent = `${state.devices.length} online devices found on ${data.network} in ${data.durationSeconds} seconds.`;
+      elements.statusTitle.textContent = live.enabled ? "Live monitoring active" : "Inventory current";
+      elements.statusDetail.textContent = live.enabled
+        ? `${state.devices.length} devices on ${live.network || data.network}; rescanning every ${live.intervalSeconds}s.`
+        : `${state.devices.length} online devices found on ${data.network} in ${data.durationSeconds} seconds.`;
     } else if (!data.scanning) {
-      elements.statusTitle.textContent = "Ready to discover";
-      elements.statusDetail.textContent = "Choose a local network and run your first scan.";
+      elements.statusTitle.textContent = live.enabled ? "Live monitoring active" : "Ready to discover";
+      elements.statusDetail.textContent = live.enabled
+        ? `Rescanning ${live.network} every ${live.intervalSeconds}s.`
+        : "Choose a local network and run your first scan.";
     }
     render();
-    if (data.scanning && !state.pollTimer) state.pollTimer = window.setInterval(refreshStatus, 1200);
-    if (!data.scanning && state.pollTimer) {
-      window.clearInterval(state.pollTimer);
-      state.pollTimer = null;
-      scheduleLiveScan();
-    }
+    if (!state.pollTimer) state.pollTimer = window.setInterval(refreshStatus, 3000);
   } catch (error) {
     showToast(error.message, true);
   }
@@ -398,27 +425,71 @@ async function runScan() {
   window.clearTimeout(state.liveTimer);
   try {
     setScanning(true);
-    await request("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ network: elements.networkSelect.value }) });
-    state.pollTimer = window.setInterval(refreshStatus, 1200);
+    await request("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ network: elements.networkSelect.value, depth: elements.scanDepth.value }) });
     await refreshStatus();
   } catch (error) {
     setScanning(false);
     showToast(error.message, true);
-    scheduleLiveScan();
   }
 }
 
-function scheduleLiveScan() {
-  window.clearTimeout(state.liveTimer);
-  if (!elements.liveToggle.checked || state.scanning) return;
-  state.liveTimer = window.setTimeout(runScan, 60_000);
+async function setLiveMonitoring(enabled) {
+  try {
+    await request("/api/live", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        enabled,
+        network: elements.networkSelect.value,
+        depth: elements.scanDepth.value,
+        intervalSeconds: 60,
+      }),
+    });
+    showToast(enabled ? "Live monitoring on: the server rescans every 60 seconds." : "Live monitoring off.");
+    await refreshStatus();
+  } catch (error) {
+    elements.liveToggle.checked = !enabled;
+    showToast(error.message, true);
+  }
+}
+
+function openAddDevice() {
+  elements.addDeviceForm.reset();
+  elements.addDeviceDialog.showModal();
+  elements.manualIp.focus();
+}
+
+async function submitManualDevice(event) {
+  event.preventDefault();
+  const payload = {
+    ip: elements.manualIp.value.trim(),
+    name: elements.manualName.value.trim(),
+    mac: elements.manualMac.value.trim(),
+    type: elements.manualType.value,
+  };
+  try {
+    await request("/api/devices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    elements.addDeviceDialog.close();
+    showToast(`${payload.name || payload.ip} added to the inventory.`);
+    await refreshStatus();
+  } catch (error) {
+    showToast(error.message, true);
+  }
 }
 
 elements.scanButton.addEventListener("click", runScan);
+elements.addDeviceButton.addEventListener("click", openAddDevice);
+elements.manualCancel.addEventListener("click", () => elements.addDeviceDialog.close());
+elements.addDeviceForm.addEventListener("submit", submitManualDevice);
 elements.liveToggle.addEventListener("change", () => {
-  localStorage.setItem("netscope-live-monitor", String(elements.liveToggle.checked));
-  window.clearTimeout(state.liveTimer);
-  if (elements.liveToggle.checked) runScan();
+  const enabled = elements.liveToggle.checked;
+  localStorage.setItem("netscope-live-monitor", String(enabled));
+  if (enabled && !elements.networkSelect.value) {
+    elements.liveToggle.checked = false;
+    showToast("Choose a scannable network first.", true);
+    return;
+  }
+  setLiveMonitoring(enabled);
 });
 elements.drawerClose.addEventListener("click", closeDrawer);
 elements.drawerBackdrop.addEventListener("click", closeDrawer);
@@ -454,10 +525,15 @@ document.querySelectorAll(".filter").forEach((button) => {
 });
 
 async function initialize() {
-  elements.liveToggle.checked = localStorage.getItem("netscope-live-monitor") === "true";
   await loadNetworks();
   await refreshStatus();
-  if (elements.liveToggle.checked) scheduleLiveScan();
+  const savedDepth = localStorage.getItem("netscope-scan-depth");
+  if (["standard", "full", "iot"].includes(savedDepth)) elements.scanDepth.value = savedDepth;
 }
+
+elements.scanDepth.addEventListener("change", () => {
+  localStorage.setItem("netscope-scan-depth", elements.scanDepth.value);
+  if (elements.liveToggle.checked) setLiveMonitoring(true);
+});
 
 initialize();

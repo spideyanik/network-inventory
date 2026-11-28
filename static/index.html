@@ -47,6 +47,11 @@
           <label for="networkSelect">Scan scope</label>
           <div class="scan-row">
             <select id="networkSelect" aria-label="Network to scan"><option>Detecting networks...</option></select>
+            <select id="scanDepth" aria-label="Scan depth" title="Full scans check all 65535 TCP ports and take much longer">
+              <option value="standard">Standard (top 50 ports)</option>
+              <option value="iot">IoT scan (smart-device ports)</option>
+              <option value="full">Full (all 65535 ports)</option>
+            </select>
             <label class="live-toggle" title="Repeat the real network scan every 60 seconds">
               <input id="liveToggle" type="checkbox">
               <span class="live-switch" aria-hidden="true"></span>
@@ -123,6 +128,7 @@
                 <option value="none">No open services</option>
               </select>
             </label>
+            <button id="addDeviceButton" class="export-button" type="button">Add device</button>
             <button id="exportCsv" class="export-button" type="button" disabled>Export CSV</button>
             <button id="exportJson" class="export-button" type="button" disabled>Export JSON</button>
             <span id="resultCount" class="result-count">0 devices</span>
@@ -177,6 +183,41 @@
     <div id="drawerServices" class="drawer-services"></div>
     <p class="drawer-note">Service names and versions are best-effort fingerprints from network responses.</p>
   </aside>
+  <dialog id="addDeviceDialog" class="manual-dialog">
+    <form id="addDeviceForm" method="dialog">
+      <p class="section-label">MANUAL ENTRY</p>
+      <h2>Add a device</h2>
+      <p class="manual-hint">Use this for devices the scan cannot see, for example a device on another subnet or powered off.</p>
+      <label class="manual-field">
+        <span>IP address</span>
+        <input id="manualIp" name="ip" type="text" inputmode="decimal" placeholder="192.168.1.42" required>
+      </label>
+      <label class="manual-field">
+        <span>Name</span>
+        <input id="manualName" name="name" type="text" maxlength="80" placeholder="Office printer">
+      </label>
+      <label class="manual-field">
+        <span>MAC address</span>
+        <input id="manualMac" name="mac" type="text" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF">
+      </label>
+      <label class="manual-field">
+        <span>Device type</span>
+        <select id="manualType" name="type">
+          <option value="">Detect from name</option>
+          <option value="iot">IoT</option>
+          <option value="network">Network</option>
+          <option value="computer">Computer</option>
+          <option value="mobile">Mobile</option>
+          <option value="printer">Printer</option>
+          <option value="unknown">Unknown</option>
+        </select>
+      </label>
+      <div class="manual-actions">
+        <button id="manualCancel" class="export-button" type="button">Cancel</button>
+        <button id="manualSave" class="scan-button" type="submit">Add to inventory</button>
+      </div>
+    </form>
+  </dialog>
   <div id="toast" class="toast" role="alert" aria-live="assertive"></div>
 </body>
 </html>
