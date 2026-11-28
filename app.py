@@ -506,8 +506,23 @@ def main() -> None:
                 f"or run ./run.sh --port {args.port + 1}"
             )
         raise
-    print(f"Network Inventory is running at http://{args.host}:{args.port}")
-    print("Press Ctrl+C to stop.")
+    url_host = "127.0.0.1" if args.host in {"0.0.0.0", ""} else args.host
+    print(f"Network Inventory is running at http://{url_host}:{args.port}", flush=True)
+    if args.host in {"127.0.0.1", "localhost"}:
+        print(
+            "This URL is reachable from this machine only. "
+            "Use --host 0.0.0.0 to serve other devices on the network.",
+            flush=True,
+        )
+    if os.environ.get("NETSCOPE_USERNAME") and os.environ.get("NETSCOPE_PASSWORD"):
+        print(
+            "Basic authentication is enabled. The browser will ask for the "
+            "NETSCOPE_USERNAME and NETSCOPE_PASSWORD values before the page "
+            "loads; until they are supplied the URL answers 401 and appears "
+            "not to open.",
+            flush=True,
+        )
+    print("Press Ctrl+C to stop.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
