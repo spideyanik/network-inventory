@@ -15,7 +15,7 @@ CSV or JSON export of the currently filtered inventory.
 ## Run
 
 ```bash
-cd /home/anik/network-inventory
+cd network-inventory
 ./run.sh
 ```
 
@@ -74,6 +74,11 @@ Only scan networks you own or are authorized to administer.
 The public controller lets separate users inventory their own local networks
 without exposing the controller host's LAN. Each user creates an isolated
 capability workspace and pairs an outbound-only desktop agent.
+
+Scan results remain saved in the workspace when the agent disconnects. From the
+Inventory page, add devices manually or create a read-only share link for the
+current inventory. Anyone with that link can view device names, addresses, and
+scan details; revoke the link from the workspace to disable access.
 
 Start the controller:
 
