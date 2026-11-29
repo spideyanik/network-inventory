@@ -4,8 +4,6 @@ A local-first network inventory dashboard. NetScope finds the devices on a netwo
 you administer, records their addresses and manufacturers, separates IoT hardware
 from IT assets, and turns the result into an authorized assessment checklist.
 
-![NetScope landing page](docs/landing.png)
-
 ```
 git clone https://github.com/spideyanik/network-inventory.git
 cd network-inventory
