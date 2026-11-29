@@ -12,7 +12,38 @@ The inventory interface adapts to desktop, tablet, and phone widths. It includes
 device and service filters, sortable columns, copyable network addresses, and
 CSV or JSON export of the currently filtered inventory.
 
+## Quick start
+
+Download the project from GitHub, start it, and the dashboard opens in your
+browser by itself:
+
+```bash
+git clone https://github.com/spideyanik/network-inventory.git
+cd network-inventory
+./run
+```
+
+`./run` prints the NetScope banner, starts the server on the first free port
+from `8080` upwards, waits until the dashboard answers, and then opens it in
+your default browser. Press `Ctrl+C` in the terminal to stop it.
+
+Useful options:
+
+```bash
+./run --port 9090     # pin the port
+./run --no-browser    # just start the server and print the URL
+./run --help
+```
+
+The launcher needs `python3` (3.10 or newer) and `nmap`. On Debian or Ubuntu:
+
+```bash
+sudo apt install python3 nmap
+```
+
 ## Run
+
+If you prefer the plain server without the banner or automatic browser window:
 
 ```bash
 cd network-inventory
